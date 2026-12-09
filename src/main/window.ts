@@ -25,7 +25,10 @@ export function createMainWindow(): BrowserWindow {
 
   win.once('ready-to-show', () => win.show())
   // Pinch-zoom on a touchscreen must not scale the kiosk UI
-  win.webContents.setVisualZoomLevelLimits(1, 1)
+  // (async since Electron 45 and it needs a live frame, so apply after each load)
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {})
+  })
   // Any external link goes to the system browser, never inside the kiosk
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
