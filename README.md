@@ -203,40 +203,26 @@ Node 20.
    looks for a repository package and reports "Unable to locate package".
    The build targets the host architecture, so it produces an `arm64` package
    on a Pi and an `amd64` one on an x86 machine.
-2. Switch to the 4 KB-page kernel and reboot. Raspberry Pi OS on the Pi 5
-   defaults to a 16 KB-page kernel (`kernel_2712.img`), and with it the
-   Electron renderer crashed within about a minute (for example when opening
-   Settings → General), with only `renderer gone: crashed` in the log. It was
-   stable on the 4 KB kernel. This looks like an Electron/Chromium problem with
-   16 KB pages (the exact cause isn't confirmed); the fix below is a
-   workaround until it is resolved upstream. Check with `getconf PAGESIZE`
-   (16384 means you need this step):
-   ```bash
-   echo 'kernel=kernel8.img' | sudo tee -a /boot/firmware/config.txt
-   sudo reboot
-   getconf PAGESIZE   # should now print 4096
-   ```
-   To undo it, remove that line from `/boot/firmware/config.txt` and reboot.
-3. Enable desktop auto-login (`sudo raspi-config` → System Options → Boot /
+2. Enable desktop auto-login (`sudo raspi-config` → System Options → Boot /
    Auto Login → Desktop Autologin), then in the app: Settings → General →
    enable **Launch on startup** (writes `~/.config/autostart/openskylight.desktop`)
-4. Turn off screen blanking (`raspi-config` → Display Options → Screen
+3. Turn off screen blanking (`raspi-config` → Display Options → Screen
    Blanking) and any screensaver or screen lock, so the OS doesn't fight the
    app's sleep schedule
-5. Panel power-off during the sleep schedule uses `xset dpms`, which only
+4. Panel power-off during the sleep schedule uses `xset dpms`, which only
    works on X11. Raspberry Pi OS runs Wayland (labwc) by default, where the
    app falls back to a black screen. For real panel sleep, switch to X11 in
    `raspi-config` → Advanced Options → Wayland, and make sure
    `x11-xserver-utils` is installed
-6. Optional: `sudo apt install fonts-noto-color-emoji` for emoji. For the
+5. Optional: `sudo apt install fonts-noto-color-emoji` for emoji. For the
    companion app, ufw isn't installed by default on Raspberry Pi OS and is
    inactive after install, so the port is already open unless you enable it:
    `sudo apt install ufw && sudo ufw allow 8420/tcp && sudo ufw enable`
    (allow SSH first with `sudo ufw allow ssh` if you connect remotely)
-7. Without a system keyring (gnome-keyring or KWallet), Google sign-ins and
+6. Without a system keyring (gnome-keyring or KWallet), Google sign-ins and
    camera URLs are stored unencrypted in `~/.config/openskylight`; Settings
    shows a warning when that is the case
-8. The installed app runs fullscreen kiosk by default; launch with
+7. The installed app runs fullscreen kiosk by default; launch with
    `openskylight --windowed` if you ever need a window
 
 ## Development
