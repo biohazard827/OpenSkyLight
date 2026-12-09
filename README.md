@@ -132,6 +132,15 @@ How it works and what to know:
 4. In the app: Settings → Calendars → paste the client ID + secret → Save & connect
 5. Sign in via the browser window that opens, then choose which calendars to sync
 
+### Cameras
+
+Settings → **Cameras** adds cameras, then add a *Camera* tile on the home screen to view one.
+
+- **TP-Link Kasa** (KC4xx/EC7x and similar without RTSP): enter the camera's IP and the email and password of the Kasa account it is registered to. The app reads the camera's local HTTPS stream (port 19443); the camera must be reachable on the network (use a VPN for remote sites). Credentials are stored encrypted and only sent to the camera.
+- **RTSP**: any H.264 `rtsp://user:pass@host/stream` URL.
+
+Video is passed through without transcoding; audio is not played.
+
 ### Text & UI size
 
 Settings → General → **Text & UI size** scales the whole interface (Small, Medium, Large) — handy on high-resolution or distant displays. It applies instantly and is remembered.

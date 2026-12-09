@@ -84,7 +84,7 @@ export const TILE_REGISTRY: Record<HomeTileType, TileMeta> = {
   },
   camera: {
     label: 'Camera',
-    description: 'Live view from an IP camera (RTSP)',
+    description: 'Live view from an IP camera (Kasa or RTSP)',
     component: CameraTile
   },
   birdnet: {

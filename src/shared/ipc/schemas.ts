@@ -132,7 +132,7 @@ export const cameraAddSchema = z.object({
     .string()
     .trim()
     .max(500)
-    .regex(/^rtsps?:\/\/.+/i, 'Must be an rtsp:// or rtsps:// URL')
+    .regex(/^(rtsps?|kasa):\/\/.+/i, 'Must be an rtsp://, rtsps:// or kasa:// URL')
 })
 
 export const cameraIdSchema = z.object({ cameraId: id })
