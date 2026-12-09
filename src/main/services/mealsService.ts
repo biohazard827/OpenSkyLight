@@ -27,7 +27,7 @@ export function createMealsService(db: AppDb) {
       return
     }
     if (existing) {
-      db.update(mealSlots).set({ freeText: text.trim() }).where(eq(mealSlots.id, existing.id)).run()
+      db.update(mealSlots).set({ freeText: text.trim(), sourceCalendarId: null }).where(eq(mealSlots.id, existing.id)).run()
     } else {
       db.insert(mealSlots).values({ id: uuidv7(), date, slot, freeText: text.trim() }).run()
     }

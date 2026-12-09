@@ -132,6 +132,24 @@ How it works and what to know:
 4. In the app: Settings → Calendars → paste the client ID + secret → Save & connect
 5. Sign in via the browser window that opens, then choose which calendars to sync
 
+### Meals from calendar feeds
+
+Any ICS feed (Cozi, Apple, Outlook, …) can fill the Meals section. Start an
+event's title with a meal tag and the text after it becomes that day's meal:
+
+| Event title | Result |
+|---|---|
+| `BREAKFAST: Oatmeal` | Breakfast slot |
+| `LUNCH: Soup and sandwiches` | Lunch slot |
+| `DINNER: Tacos` | Dinner slot |
+| `SNACK: Apples` | Snack slot |
+
+Tags are case-insensitive and the event's time of day doesn't matter. Tagged
+events don't appear on the calendar. If several feeds contain the same meal it
+is imported once, a meal you typed in by hand is never overwritten, and a meal
+that is removed from its feed is removed on the next sync. Recurring events
+are left as regular calendar events.
+
 ### Ideas for later
 
 Recipe storage, drag-to-reorder lists, portrait-layout pass, hard panel

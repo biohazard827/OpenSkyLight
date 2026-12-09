@@ -1,10 +1,12 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { DateTime } from 'luxon'
 import type { AppDb } from '../db/client'
-import { calendars, events } from '../db/schema'
+import { calendars, events, mealSlots } from '../db/schema'
 import { parseIcsFeed, type IcsMappedEvent } from './icsMap'
+import { parseMealTag } from './mealTags'
 import { uuidv7 } from '@shared/uuid'
 import { isoUtc } from '@shared/dates'
+import type { MealSlotKind } from '@shared/types'
 
 type CalendarRow = typeof calendars.$inferSelect
 
@@ -57,10 +59,21 @@ export function createIcsSync(deps: { db: AppDb; deviceTz: () => string }) {
     return changed
   }
 
-  function applyFeed(cal: CalendarRow, mapped: IcsMappedEvent[]): boolean {
+  function applyFeed(cal: CalendarRow, allMapped: IcsMappedEvent[]): boolean {
     let changed = false
     const now = isoUtc(DateTime.utc())
+    // Tagged one-off events ("DINNER: tacos") become meals, not calendar events.
+    // Recurring or overridden ones stay regular events.
+    const mapped: IcsMappedEvent[] = []
+    const mealEvents: { date: string; slot: MealSlotKind; text: string }[] = []
+    for (const m of allMapped) {
+      const tag = m.rrule || m.recurrenceId || m.status === 'cancelled' ? null : parseMealTag(m.title)
+      const date = tag ? DateTime.fromISO(m.startAt, { zone: 'utc' }).setZone(m.tz).toISODate() : null
+      if (tag && date) mealEvents.push({ date, ...tag })
+      else mapped.push(m)
+    }
     db.transaction((tx) => {
+      if (applyMeals(tx, cal, mealEvents)) changed = true
       const existingRows = tx
         .select()
         .from(events)
@@ -118,6 +131,46 @@ export function createIcsSync(deps: { db: AppDb; deviceTz: () => string }) {
         changed = true
       }
     })
+    return changed
+  }
+
+  /**
+   * Sync this feed's tagged meals into meal_slots. Hand-entered meals and meals
+   * claimed by another feed are never overwritten; this feed's own meals that
+   * left the feed are removed.
+   */
+  function applyMeals(
+    tx: Pick<AppDb, 'select' | 'insert' | 'update' | 'delete'>,
+    cal: CalendarRow,
+    wanted: { date: string; slot: MealSlotKind; text: string }[]
+  ): boolean {
+    let changed = false
+    const want = new Map<string, { date: string; slot: MealSlotKind; text: string }>()
+    for (const w of wanted) {
+      const key = `${w.date}|${w.slot}`
+      if (!want.has(key)) want.set(key, w)
+    }
+    const existing = tx.select().from(mealSlots).all()
+    const byKey = new Map(existing.map((r) => [`${r.date}|${r.slot}`, r]))
+
+    for (const r of existing) {
+      if (r.sourceCalendarId === cal.id && !want.has(`${r.date}|${r.slot}`)) {
+        tx.delete(mealSlots).where(eq(mealSlots.id, r.id)).run()
+        changed = true
+      }
+    }
+    for (const [key, w] of want) {
+      const row = byKey.get(key)
+      if (!row) {
+        tx.insert(mealSlots)
+          .values({ id: uuidv7(), date: w.date, slot: w.slot, freeText: w.text, sourceCalendarId: cal.id })
+          .run()
+        changed = true
+      } else if (row.sourceCalendarId === cal.id && row.freeText !== w.text) {
+        tx.update(mealSlots).set({ freeText: w.text }).where(eq(mealSlots.id, row.id)).run()
+        changed = true
+      }
+    }
     return changed
   }
 
