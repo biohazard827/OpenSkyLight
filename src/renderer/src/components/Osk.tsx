@@ -34,12 +34,14 @@ export function OskInput({
   onChange,
   placeholder,
   autoFocus,
+  secret,
   className = ''
 }: {
   value: string
   onChange: (value: string) => void
   placeholder?: string
   autoFocus?: boolean
+  secret?: boolean
   className?: string
 }) {
   const id = useId()
@@ -63,7 +65,7 @@ export function OskInput({
   return (
     <input
       ref={inputRef}
-      type="text"
+      type={secret ? 'password' : 'text'}
       value={value}
       placeholder={placeholder}
       autoFocus={autoFocus}

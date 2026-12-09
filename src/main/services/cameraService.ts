@@ -7,7 +7,8 @@ import { uuidv7 } from '@shared/uuid'
 import type { CameraDto } from '@shared/types'
 import type { SettingsService } from './settingsService'
 import { AppError, invalid, notFound } from './errors'
-import { buildFfmpegArgs, isValidRtspUrl } from './cameraArgs'
+import { buildFfmpegArgs, buildKasaFfmpegArgs, isValidRtspUrl } from './cameraArgs'
+import { connectKasa, parseKasaUrl, type KasaConnection } from './kasaStream'
 
 const KEY_CAMERAS = 'cameras.v1'
 const MAX_CLIENT_BUFFER = 8 * 1024 * 1024 // drop clients that fall this far behind
@@ -62,6 +63,7 @@ interface ActiveStream {
   sessions: Set<string>
   stderrTail: string
   graceTimer: NodeJS.Timeout | null
+  source: KasaConnection | null
 }
 
 export function createCameraService(settings: SettingsService) {
@@ -102,7 +104,7 @@ export function createCameraService(settings: SettingsService) {
   }
 
   function add(name: string, url: string): CameraDto {
-    if (!isValidRtspUrl(url)) throw invalid('Must be an rtsp:// or rtsps:// URL')
+    if (!isValidRtspUrl(url) && parseKasaUrl(url) === null) throw invalid('Must be an rtsp://, rtsps:// or kasa:// URL')
     const cameras = loadCameras()
     const camera: StoredCamera = { id: uuidv7(), name, urlEnc: encryptUrl(url.trim()) }
     cameras.push(camera)
@@ -193,17 +195,39 @@ export function createCameraService(settings: SettingsService) {
     for (const client of stream.clients) client.close(4002, 'stream stopped')
     stream.clients.clear()
     try {
+      stream.source?.close()
       stream.proc.kill()
     } catch {
       // already dead
     }
   }
 
-  function spawnStream(cameraId: string, rtspUrl: string): ActiveStream {
+  function spawnStream(cameraId: string, sourceUrl: string): ActiveStream {
     const ffmpeg = resolveFfmpegPath()
     if (!ffmpeg) throw new AppError('FFMPEG_MISSING', 'ffmpeg binary not found — reinstall the app')
-    const proc = spawn(ffmpeg, buildFfmpegArgs(rtspUrl), { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
-    const stream: ActiveStream = { cameraId, proc, clients: new Set(), sessions: new Set(), stderrTail: '', graceTimer: null }
+    const kasa = parseKasaUrl(sourceUrl)
+    const proc = spawn(ffmpeg, kasa ? buildKasaFfmpegArgs() : buildFfmpegArgs(sourceUrl), {
+      stdio: [kasa ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+      windowsHide: true
+    })
+    const stream: ActiveStream = { cameraId, proc, clients: new Set(), sessions: new Set(), stderrTail: '', graceTimer: null, source: null }
+
+    if (kasa) {
+      proc.stdin!.on('error', () => undefined) // ffmpeg exiting mid-write is handled by the exit handler
+      stream.source = connectKasa(
+        kasa,
+        (frame) => {
+          if (proc.stdin!.writable) proc.stdin!.write(frame)
+        },
+        (error) => {
+          if (error) {
+            stream.stderrTail = `Kasa: ${error}`
+            console.error(`[camera] ${stream.stderrTail} (${cameraId})`)
+          }
+          killStream(stream)
+        }
+      )
+    }
 
     proc.stdout!.on('data', (chunk: Buffer) => {
       for (const client of stream.clients) {

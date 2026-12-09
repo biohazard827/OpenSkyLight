@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useToasts } from '../../stores/toastStore'
 import type { CalendarDto, ChoreDto, PersonDto, PersonRole, RecurrenceInput, RewardDto } from '@shared/types'
 import { PERSON_COLORS } from '@shared/types'
 import { describeRecurrence } from '@shared/recurrence/build'
@@ -37,7 +39,7 @@ import { PlusIcon } from '../../components/icons'
 import { initials, textOn } from '../../lib/format'
 import QRCode from 'qrcode'
 
-type Tab = 'family' | 'calendars' | 'chores' | 'general'
+type Tab = 'family' | 'calendars' | 'cameras' | 'chores' | 'general'
 
 export function SettingsSheet() {
   const open = useUi((s) => s.settingsOpen)
@@ -88,6 +90,7 @@ export function SettingsSheet() {
           options={[
             { value: 'family', label: 'Family' },
             { value: 'calendars', label: 'Calendars' },
+            { value: 'cameras', label: 'Cameras' },
             { value: 'chores', label: 'Chores' },
             { value: 'general', label: 'General' }
           ]}
@@ -95,6 +98,7 @@ export function SettingsSheet() {
       </div>
       {tab === 'family' && <FamilyTab />}
       {tab === 'calendars' && <CalendarsTab />}
+      {tab === 'cameras' && <CamerasTab />}
       {tab === 'chores' && <ChoresTab />}
       {tab === 'general' && <GeneralTab />}
     </Sheet>
@@ -548,6 +552,101 @@ type ScheduleKind = 'daily' | 'weekly' | 'once'
 function scheduleOf(recurrence: RecurrenceInput | null): ScheduleKind {
   if (!recurrence) return 'once'
   return recurrence.freq === 'weekly' ? 'weekly' : 'daily'
+}
+
+function CamerasTab() {
+  const queryClient = useQueryClient()
+  const pushToast = useToasts((s) => s.push)
+  const { data: cameras = [] } = useQuery({ queryKey: ['cameras'], queryFn: () => ipcInvoke('camera:list', undefined) })
+  const [kind, setKind] = useState<'kasa' | 'rtsp'>('kasa')
+  const [name, setName] = useState('')
+  const [host, setHost] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [rtspUrl, setRtspUrl] = useState('')
+
+  const addCamera = useMutation({
+    mutationFn: (input: { name: string; url: string }) => ipcInvoke('camera:add', input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['cameras'] })
+      setName('')
+      setHost('')
+      setEmail('')
+      setPassword('')
+      setRtspUrl('')
+      pushToast('Camera added — add a Camera tile on the home screen to view it')
+    },
+    onError: (err: Error) => pushToast(err.message)
+  })
+
+  const removeCamera = useMutation({
+    mutationFn: (input: { cameraId: string }) => ipcInvoke('camera:remove', input),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['cameras'] }),
+    onError: (err: Error) => pushToast(err.message)
+  })
+
+  const kasaReady = host.trim() !== '' && email.trim() !== '' && password !== ''
+  const rtspReady = /^rtsps?:\/\/.+/i.test(rtspUrl.trim())
+  const submit = (): void => {
+    const url =
+      kind === 'kasa'
+        ? `kasa://${encodeURIComponent(email.trim())}:${encodeURIComponent(password)}@${host.trim()}`
+        : rtspUrl.trim()
+    addCamera.mutate({ name: name.trim() || 'Camera', url })
+  }
+
+  return (
+    <div className="flex flex-col gap-4 pb-2">
+      {cameras.length === 0 && <p className="text-base font-semibold text-ink-faint">No cameras yet.</p>}
+      {cameras.map((camera) => (
+        <div key={camera.id} className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 rounded-2xl bg-paper-deep/50 p-4 text-lg font-bold">{camera.name}</div>
+          <button
+            type="button"
+            aria-label={`Delete camera ${camera.name}`}
+            onClick={() => removeCamera.mutate({ cameraId: camera.id })}
+            className="pressable flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-paper-deep"
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+
+      <div className="flex flex-col gap-2 rounded-2xl bg-paper-deep/50 p-4">
+        <FieldLabel>Add a camera</FieldLabel>
+        <SegmentedControl
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: 'kasa', label: 'TP-Link Kasa' },
+            { value: 'rtsp', label: 'RTSP' }
+          ]}
+        />
+        <OskInput value={name} onChange={setName} placeholder="Name (e.g. Front door)" />
+        {kind === 'kasa' ? (
+          <>
+            <OskInput value={host} onChange={setHost} placeholder="Camera IP address (e.g. 192.168.1.248)" />
+            <OskInput value={email} onChange={setEmail} placeholder="Kasa account email" />
+            <OskInput value={password} onChange={setPassword} placeholder="Kasa account password" secret />
+            <p className="text-sm font-semibold text-ink-faint">
+              Use the Kasa account the camera is registered to. The camera must be on the same network. Credentials are
+              stored encrypted on this device and are only sent to the camera.
+            </p>
+          </>
+        ) : (
+          <>
+            <OskInput value={rtspUrl} onChange={setRtspUrl} placeholder="rtsp://user:password@192.168.1.50:554/stream1" />
+            <p className="text-sm font-semibold text-ink-faint">
+              Use your camera's H.264 stream URL. The URL is stored encrypted on this device.
+            </p>
+          </>
+        )}
+        <BigButton onClick={submit} disabled={(kind === 'kasa' ? !kasaReady : !rtspReady) || addCamera.isPending}>
+          Add camera
+        </BigButton>
+      </div>
+    </div>
+  )
 }
 
 function ChoresTab() {
