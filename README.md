@@ -134,7 +134,7 @@ How it works and what to know:
 
 ### Text & UI size
 
-Settings → General → **Text & UI size** scales the whole interface (Normal, Large, Larger, Largest) — handy on high-resolution or distant displays. It applies instantly and is remembered.
+Settings → General → **Text & UI size** scales the whole interface (Small, Medium, Large) — handy on high-resolution or distant displays. It applies instantly and is remembered.
 
 ### Meals from calendar feeds
 

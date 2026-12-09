@@ -1249,10 +1249,9 @@ function GeneralTab() {
           value={String(settings.uiScale) as '100'}
           onChange={(v) => mutation.mutate({ uiScale: Number(v) })}
           options={[
-            { value: '100', label: 'Normal' },
-            { value: '125', label: 'Large' },
-            { value: '150', label: 'Larger' },
-            { value: '200', label: 'Largest' }
+            { value: '100', label: 'Small' },
+            { value: '125', label: 'Medium' },
+            { value: '150', label: 'Large' }
           ]}
         />
       </div>
