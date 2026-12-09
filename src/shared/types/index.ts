@@ -303,6 +303,8 @@ export interface AppSettings {
   sleep: { enabled: boolean; start: string; end: string }
   screensaver: { folder: string | null; idleMinutes: number }
   launchOnStartup: boolean
+  /** UI size as a percentage (100 = normal); scales text and controls together */
+  uiScale: number
   homeLayout: HomeTile[]
   /** LAN companion web app (phones editing lists/meals/chores) */
   companion: { enabled: boolean; port: number }
@@ -320,6 +322,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sleep: { enabled: false, start: '21:30', end: '06:30' },
   screensaver: { folder: null, idleMinutes: 10 },
   launchOnStartup: false,
+  uiScale: 100,
   homeLayout: DEFAULT_HOME_LAYOUT,
   companion: { enabled: false, port: 8420 }
 }
