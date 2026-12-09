@@ -209,6 +209,9 @@ export function createEventService(db: AppDb) {
     const peopleMap = peopleFor([...rowById.keys()])
 
     const out: OccurrenceDto[] = []
+    // The same ICS event in several feeds (e.g. a shared Cozi event) shows once, with everyone's people.
+    const icsCalIds = new Set(cals.filter((c) => c.provider === 'ics').map((c) => c.id))
+    const mergedByKey = new Map<string, OccurrenceDto>()
     for (const master of masters) {
       const exceptions = (exceptionsByMaster.get(master.id) ?? []).map(asExceptionLike)
       const expanded = expandOccurrences(asMasterLike(master), exceptions, windowStart, windowEnd)
@@ -216,7 +219,13 @@ export function createEventService(db: AppDb) {
         const row = rowById.get(occ.eventId)!
         const personIds =
           peopleMap.get(occ.eventId) ?? (occ.isException ? (peopleMap.get(occ.masterId) ?? []) : [])
-        out.push({
+        const mergeKey = row.icalUid && icsCalIds.has(row.calendarId) ? `${row.icalUid}|${occ.occurrenceStart}` : null
+        const dup = mergeKey ? mergedByKey.get(mergeKey) : undefined
+        if (dup) {
+          dup.personIds = [...new Set([...dup.personIds, ...personIds])]
+          continue
+        }
+        const dto: OccurrenceDto = {
           key: `${occ.eventId}|${occ.occurrenceStart}`,
           eventId: occ.eventId,
           masterId: occ.masterId,
@@ -230,7 +239,9 @@ export function createEventService(db: AppDb) {
           readOnly: readOnlyByCal.get(row.calendarId) ?? false,
           occurrenceStart: occ.occurrenceStart,
           personIds
-        })
+        }
+        if (mergeKey) mergedByKey.set(mergeKey, dto)
+        out.push(dto)
       }
     }
     out.sort((a, b) => (a.start === b.start ? a.title.localeCompare(b.title) : a.start < b.start ? -1 : 1))

@@ -31,6 +31,8 @@ export interface CalendarDto {
   color: string
   readOnly: boolean
   visible: boolean
+  /** ICS feeds only: the family member this feed's events belong to */
+  personId: string | null
 }
 
 export interface CalendarCreateInput {
@@ -43,6 +45,7 @@ export interface CalendarUpdateInput {
   name?: string
   color?: string
   visible?: boolean
+  personId?: string | null
 }
 
 export type RecurrenceFreq = 'daily' | 'weekly' | 'monthly' | 'yearly'

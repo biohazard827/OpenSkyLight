@@ -356,6 +356,7 @@ function GoogleSection() {
 
 function IcsSection() {
   const { data: calendars = [] } = useCalendars()
+  const { data: people = [] } = usePeople()
   const calendarMutations = useCalendarMutations()
   const ics = useIcsMutations()
   const [url, setUrl] = useState('')
@@ -382,6 +383,19 @@ function IcsSection() {
           <div key={c.id} className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-3">
             <span className="h-6 w-6 rounded-full" style={{ backgroundColor: c.color }} />
             <span className="min-w-0 flex-1 truncate text-lg font-bold">{c.name}</span>
+            <select
+              aria-label={`Person for ${c.name}`}
+              value={c.personId ?? ''}
+              onChange={(e) => calendarMutations.update.mutate({ id: c.id, personId: e.target.value || null })}
+              className="rounded-full border-2 border-paper-deep bg-paper px-3 py-1.5 text-sm font-bold"
+            >
+              <option value="">No person</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
             <Toggle
               checked={c.visible}
               onChange={(visible) => calendarMutations.update.mutate({ id: c.id, visible })}

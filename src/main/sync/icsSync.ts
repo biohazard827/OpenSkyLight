@@ -4,6 +4,7 @@ import type { AppDb } from '../db/client'
 import { calendars, events, mealSlots } from '../db/schema'
 import { parseIcsFeed, type IcsMappedEvent } from './icsMap'
 import { parseMealTag } from './mealTags'
+import { syncFeedPeople } from './feedPeople'
 import { uuidv7 } from '@shared/uuid'
 import { isoUtc } from '@shared/dates'
 import type { MealSlotKind } from '@shared/types'
@@ -130,6 +131,8 @@ export function createIcsSync(deps: { db: AppDb; deviceTz: () => string }) {
         tx.update(events).set({ deletedAt: now }).where(inArray(events.id, stale.map((r) => r.id))).run()
         changed = true
       }
+      const [fresh] = tx.select({ personId: calendars.personId }).from(calendars).where(eq(calendars.id, cal.id)).all()
+      syncFeedPeople(tx, cal.id, fresh?.personId ?? null)
     })
     return changed
   }

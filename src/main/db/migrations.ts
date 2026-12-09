@@ -197,7 +197,9 @@ const MIGRATIONS: string[] = [
   // meals imported from tagged ICS events remember their feed; NULL = entered by hand
   `ALTER TABLE meal_slots ADD COLUMN source_calendar_id TEXT;`,
   // force feeds to be re-read once so already-imported tagged events convert to meals
-  `UPDATE calendars SET ics_etag = NULL, ics_last_modified = NULL WHERE provider = 'ics';`
+  `UPDATE calendars SET ics_etag = NULL, ics_last_modified = NULL WHERE provider = 'ics';`,
+  // optional family member an ICS feed belongs to (its events are assigned to that person)
+  `ALTER TABLE calendars ADD COLUMN person_id TEXT REFERENCES people(id);`
 ]
 
 export function runMigrations(sqlite: DatabaseType.Database): void {
