@@ -1243,6 +1243,19 @@ function GeneralTab() {
           ]}
         />
       </div>
+      <div>
+        <FieldLabel>Text &amp; UI size</FieldLabel>
+        <SegmentedControl
+          value={String(settings.uiScale) as '100'}
+          onChange={(v) => mutation.mutate({ uiScale: Number(v) })}
+          options={[
+            { value: '100', label: 'Normal' },
+            { value: '125', label: 'Large' },
+            { value: '150', label: 'Larger' },
+            { value: '200', label: 'Largest' }
+          ]}
+        />
+      </div>
       <div className="flex items-center gap-3 rounded-2xl bg-paper-deep/50 p-4">
         <span className="flex-1 text-base font-semibold text-ink-soft">
           Launch OpenSkyLight when the computer starts (installed app only)

@@ -51,6 +51,7 @@ if (!gotLock) {
     }
   })
 
+  let uiScale: () => number = () => 100
   app.whenReady().then(() => {
     const { db } = openDatabase(join(app.getPath('userData'), 'openskylight.db'))
     const deviceTz = (): string => DateTime.local().zoneName ?? 'UTC'
@@ -114,14 +115,15 @@ if (!gotLock) {
     }
     channelTable = buildChannelTable(services)
     registerIpcHandlers(services, channelTable)
-    createMainWindow()
+    uiScale = (): number => settings.getAll().uiScale
+    createMainWindow(uiScale)
     syncManager.start()
     kiosk.start()
     updater.start()
     companion.applySettings()
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
+      if (BrowserWindow.getAllWindows().length === 0) createMainWindow(uiScale)
     })
   })
 
@@ -130,7 +132,7 @@ if (!gotLock) {
     console.error('[main] renderer gone:', details.reason)
     if (details.reason !== 'clean-exit') {
       for (const win of BrowserWindow.getAllWindows()) win.destroy()
-      createMainWindow()
+      createMainWindow(uiScale)
     }
   })
 

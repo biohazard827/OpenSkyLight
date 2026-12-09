@@ -12,6 +12,7 @@ import type { EventService } from '../services/eventService'
 import type { GoogleAuth } from '../sync/googleAuth'
 import type { GoogleSync } from '../sync/googleSync'
 import type { IcsSync } from '../sync/icsSync'
+import { applyUiScale } from '../window'
 import type { SyncManager } from '../sync/scheduler'
 import type { WeatherService } from '../services/weatherService'
 import type { AuthService } from '../services/authService'
@@ -192,6 +193,7 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('settings:set', s.settingsPatchSchema, (req) => {
     const result = services.settings.set(req.patch)
     if (req.patch.launchOnStartup !== undefined) services.kiosk.setLaunchOnStartup(req.patch.launchOnStartup)
+    if (req.patch.uiScale !== undefined) applyUiScale(req.patch.uiScale)
     if (req.patch.companion !== undefined) services.companion.applySettings()
     return result
   })

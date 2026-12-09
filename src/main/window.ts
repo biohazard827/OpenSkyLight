@@ -1,7 +1,11 @@
 import { BrowserWindow, shell } from 'electron'
 import { join } from 'path'
 
-export function createMainWindow(): BrowserWindow {
+export function applyUiScale(percent: number): void {
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.setZoomFactor(percent / 100)
+}
+
+export function createMainWindow(getUiScale: () => number): BrowserWindow {
   const isDev = !!process.env['ELECTRON_RENDERER_URL']
   // Dev runs windowed by default; production runs kiosk fullscreen.
   // Override with --kiosk (force kiosk in dev) or --windowed (force windowed in prod).
@@ -27,6 +31,7 @@ export function createMainWindow(): BrowserWindow {
   // Pinch-zoom on a touchscreen must not scale the kiosk UI
   // (async since Electron 45 and it needs a live frame, so apply after each load)
   win.webContents.on('did-finish-load', () => {
+    win.webContents.setZoomFactor(getUiScale() / 100)
     win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {})
   })
   // Any external link goes to the system browser, never inside the kiosk

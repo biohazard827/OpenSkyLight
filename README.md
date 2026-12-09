@@ -132,6 +132,10 @@ How it works and what to know:
 4. In the app: Settings → Calendars → paste the client ID + secret → Save & connect
 5. Sign in via the browser window that opens, then choose which calendars to sync
 
+### Text & UI size
+
+Settings → General → **Text & UI size** scales the whole interface (Normal, Large, Larger, Largest) — handy on high-resolution or distant displays. It applies instantly and is remembered.
+
 ### Meals from calendar feeds
 
 Any ICS feed (Cozi, Apple, Outlook, …) can fill the Meals section. Start an
