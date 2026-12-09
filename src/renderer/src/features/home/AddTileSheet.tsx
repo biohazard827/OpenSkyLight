@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import type { HomeTile, HomeTileType } from '@shared/types'
 import { findFreeSpot, TILE_SPECS } from '@shared/home'
 import { PRESET_FEEDS } from '@shared/rss'
@@ -9,7 +9,6 @@ import { useLists } from '../../api/hooks'
 import { useToasts } from '../../stores/toastStore'
 import { BigButton, FieldLabel, Sheet } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
-import { XIcon } from '../../components/icons'
 import { TILE_REGISTRY } from './tileRegistry'
 
 const TILE_TYPES = Object.keys(TILE_REGISTRY) as HomeTileType[]
@@ -145,65 +144,23 @@ export function AddTileSheet({
 }
 
 function CameraPicker({ onPick }: { onPick: (cameraId: string) => void }) {
-  const queryClient = useQueryClient()
-  const pushToast = useToasts((s) => s.push)
   const { data: cameras = [] } = useQuery({ queryKey: ['cameras'], queryFn: () => ipcInvoke('camera:list', undefined) })
-  const [name, setName] = useState('')
-  const [url, setUrl] = useState('')
-
-  const addCamera = useMutation({
-    mutationFn: (input: { name: string; url: string }) => ipcInvoke('camera:add', input),
-    onSuccess: (camera) => {
-      void queryClient.invalidateQueries({ queryKey: ['cameras'] })
-      setName('')
-      setUrl('')
-      onPick(camera.id)
-    },
-    onError: (err: Error) => pushToast(err.message)
-  })
-
-  const removeCamera = useMutation({
-    mutationFn: (input: { cameraId: string }) => ipcInvoke('camera:remove', input),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['cameras'] }),
-    onError: (err: Error) => pushToast(err.message)
-  })
 
   return (
     <div className="flex flex-col gap-3 pb-2">
+      {cameras.length === 0 && (
+        <p className="text-base font-semibold text-ink-faint">Set up a camera in Settings → Cameras first.</p>
+      )}
       {cameras.map((camera) => (
-        <div key={camera.id} className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onPick(camera.id)}
-            className="pressable min-w-0 flex-1 rounded-2xl bg-paper-deep/50 p-4 text-left text-lg font-bold"
-          >
-            {camera.name}
-          </button>
-          <button
-            type="button"
-            aria-label={`Delete camera ${camera.name}`}
-            onClick={() => removeCamera.mutate({ cameraId: camera.id })}
-            className="pressable flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-paper-deep"
-          >
-            <XIcon size={18} />
-          </button>
-        </div>
-      ))}
-
-      <div className="flex flex-col gap-2 rounded-2xl bg-paper-deep/50 p-4">
-        <FieldLabel>Add a camera</FieldLabel>
-        <OskInput value={name} onChange={setName} placeholder="Name (e.g. Front door)" />
-        <OskInput value={url} onChange={setUrl} placeholder="rtsp://user:password@192.168.1.50:554/stream1" />
-        <p className="text-sm font-semibold text-ink-faint">
-          Use your camera's H.264 stream URL (check its app or manual). The URL is stored encrypted on this device.
-        </p>
-        <BigButton
-          onClick={() => addCamera.mutate({ name: name.trim() || 'Camera', url: url.trim() })}
-          disabled={!/^rtsps?:\/\/.+/i.test(url.trim()) || addCamera.isPending}
+        <button
+          key={camera.id}
+          type="button"
+          onClick={() => onPick(camera.id)}
+          className="pressable rounded-2xl bg-paper-deep/50 p-4 text-left text-lg font-bold"
         >
-          Add camera & place tile
-        </BigButton>
-      </div>
+          {camera.name}
+        </button>
+      ))}
     </div>
   )
 }
