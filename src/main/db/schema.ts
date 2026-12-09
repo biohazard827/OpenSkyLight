@@ -190,7 +190,8 @@ export const mealSlots = sqliteTable(
     date: text('date').notNull(),
     slot: text('slot', { enum: ['breakfast', 'lunch', 'dinner', 'snack'] }).notNull(),
     recipeId: text('recipe_id').references(() => recipes.id),
-    freeText: text('free_text')
+    freeText: text('free_text'),
+    sourceCalendarId: text('source_calendar_id')
   },
   (t) => [index('idx_meal_slots_date').on(t.date)]
 )

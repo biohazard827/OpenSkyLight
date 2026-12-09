@@ -396,6 +396,10 @@ function IcsSection() {
             </button>
           </div>
         ))}
+        <p className="text-sm text-ink-soft">
+          Tip: feed events titled like “DINNER: Tacos” (also BREAKFAST, LUNCH, SNACK) are added to Meals instead of the
+          calendar.
+        </p>
         <div className="flex flex-col gap-2 rounded-2xl bg-paper-deep/50 p-3 sm:flex-row">
           <OskInput value={url} onChange={setUrl} placeholder="https://… .ics feed URL" className="flex-[2]" />
           <OskInput value={name} onChange={setName} placeholder="Name" className="flex-1" />

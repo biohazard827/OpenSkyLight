@@ -90,7 +90,10 @@ export function createSyncManager(deps: {
       }
     } finally {
       running = false
-      if (anyChange) broadcast('push:dataChanged', { domain: 'events' })
+      if (anyChange) {
+        broadcast('push:dataChanged', { domain: 'events' })
+        broadcast('push:dataChanged', { domain: 'meals' })
+      }
       setState(anyError ? 'error' : 'idle', anyError ?? undefined)
     }
   }

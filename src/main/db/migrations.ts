@@ -193,7 +193,9 @@ const MIGRATIONS: string[] = [
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
-  `
+  `,
+  // meals imported from tagged ICS events remember their feed; NULL = entered by hand
+  `ALTER TABLE meal_slots ADD COLUMN source_calendar_id TEXT;`
 ]
 
 export function runMigrations(sqlite: DatabaseType.Database): void {
