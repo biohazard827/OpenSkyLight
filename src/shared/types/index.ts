@@ -303,7 +303,14 @@ export interface AppSettings {
   sleep: { enabled: boolean; start: string; end: string }
   screensaver: { folder: string | null; idleMinutes: number }
   /** Where Photo tiles and the screensaver get pictures. 'folder' uses screensaver.folder; the others sync a shared link into a local cache. */
-  photos: { source: 'folder' | 'onedrive' | 'gdrive'; link: string; googleApiKey: string }
+  photos: {
+    source: 'folder' | 'onedrive' | 'gdrive'
+    link: string
+    /** cloud sources only: store copies on this device instead of streaming */
+    keepCopies: boolean
+    /** cloud sources only: fit photos to the display, or keep full-size originals */
+    quality: 'display' | 'original'
+  }
   launchOnStartup: boolean
   /** UI size as a percentage (100 = normal); scales text and controls together */
   uiScale: number
@@ -323,7 +330,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   weather: null,
   sleep: { enabled: false, start: '21:30', end: '06:30' },
   screensaver: { folder: null, idleMinutes: 10 },
-  photos: { source: 'folder', link: '', googleApiKey: '' },
+  photos: { source: 'folder', link: '', keepCopies: false, quality: 'display' },
   launchOnStartup: false,
   uiScale: 100,
   homeLayout: DEFAULT_HOME_LAYOUT,

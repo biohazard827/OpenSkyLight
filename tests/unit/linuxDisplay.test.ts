@@ -60,7 +60,7 @@ describe('kiosk sleep window drives the panel', () => {
     const settings = {
       getAll: () => ({
         screensaver: { folder: null, idleMinutes: 5 },
-        photos: { source: 'folder', link: '', googleApiKey: '' },
+        photos: { source: 'folder', link: '', keepCopies: false, quality: 'display' },
         sleep: { enabled: enabled.v, start: '00:00', end: '23:59' }
       })
     } as never

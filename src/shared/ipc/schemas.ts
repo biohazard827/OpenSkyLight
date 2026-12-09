@@ -154,7 +154,8 @@ export const settingsPatchSchema = z.object({
         .object({
           source: z.enum(['folder', 'onedrive', 'gdrive']),
           link: z.string().trim().max(1000),
-          googleApiKey: z.string().trim().max(200)
+          keepCopies: z.boolean(),
+          quality: z.enum(['display', 'original'])
         })
         .optional(),
       launchOnStartup: z.boolean().optional(),

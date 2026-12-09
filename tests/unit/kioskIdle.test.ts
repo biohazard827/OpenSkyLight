@@ -25,7 +25,7 @@ function setPlatform(p: string): void {
 const settings = {
   getAll: () => ({
     screensaver: { folder: '/photos', idleMinutes: 1 },
-    photos: { source: 'folder', link: '', googleApiKey: '' },
+    photos: { source: 'folder', link: '', keepCopies: false, quality: 'display' },
     sleep: { enabled: false }
   })
 } as never

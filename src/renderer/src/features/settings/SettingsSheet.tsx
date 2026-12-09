@@ -1196,14 +1196,12 @@ function ScreensaverSection() {
   const mutation = useSettingsMutation()
   const queryClient = useQueryClient()
   const [link, setLink] = useState<string | null>(null)
-  const [apiKey, setApiKey] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [syncing, setSyncing] = useState(false)
   if (!settings) return null
   const ss = settings.screensaver
   const photos = settings.photos
   const linkValue = link ?? photos.link
-  const keyValue = apiKey ?? photos.googleApiKey
 
   const pickFolder = async (): Promise<void> => {
     await ipcInvoke('screensaver:pickFolder', undefined)
@@ -1212,20 +1210,21 @@ function ScreensaverSection() {
     void queryClient.invalidateQueries({ queryKey: ['screensaverPhotos'] })
   }
 
-  const saveAndSync = async (source: 'onedrive' | 'gdrive'): Promise<void> => {
+  const saveAndSync = async (change: Partial<typeof photos> = {}): Promise<void> => {
     setSyncing(true)
     setStatus(null)
     try {
-      await ipcInvoke('settings:set', { patch: { photos: { source, link: linkValue.trim(), googleApiKey: keyValue.trim() } } })
+      const next = { ...photos, ...change, link: linkValue.trim() }
+      await ipcInvoke('settings:set', { patch: { photos: next } })
       const res = await ipcInvoke('screensaver:syncPhotos', undefined)
-      setStatus(res.error ?? `${res.count} photo${res.count === 1 ? '' : 's'} ready`)
+      const ready = `${res.count} photo${res.count === 1 ? '' : 's'} ready`
+      setStatus(res.error ?? (res.notice ? `${ready}. ${res.notice}` : ready))
       void queryClient.invalidateQueries({ queryKey: ['screensaverPhotos'] })
       void queryClient.invalidateQueries({ queryKey: ['settings'] })
     } finally {
       setSyncing(false)
     }
   }
-
   return (
     <div>
       <FieldLabel>Photos (Photo tile &amp; screensaver)</FieldLabel>
@@ -1263,20 +1262,38 @@ function ScreensaverSection() {
               onChange={setLink}
               placeholder={photos.source === 'onedrive' ? 'OneDrive shared folder link' : 'Google Drive shared folder link'}
             />
-            {photos.source === 'gdrive' && (
-              <OskInput value={keyValue} onChange={setApiKey} placeholder="Google API key (Drive API enabled)" secret />
-            )}
             <p className="text-sm font-semibold text-ink-faint">
               {photos.source === 'onedrive'
-                ? 'Personal OneDrive folder shared with "Anyone with the link". Photos are copied to this device (read-only) and refreshed hourly.'
-                : 'Folder shared with "Anyone with the link", plus a free API key from Google Cloud Console (enable the Drive API). Photos are copied to this device (read-only) and refreshed hourly.'}
+                ? 'Folder shared with "Anyone with the link" (personal OneDrive).'
+                : 'Folder shared with "Anyone with the link".'}{' '}
+              Photos are read-only and checked for changes every 30 minutes.
             </p>
             <div className="flex items-center gap-3">
+              <span className="flex-1 text-base font-semibold text-ink-soft">
+                Keep copies on this device (otherwise photos stream over the internet)
+              </span>
+              <Toggle
+                checked={photos.keepCopies === true}
+                onChange={(keepCopies) => (linkValue.trim() === '' ? mutation.mutate({ photos: { ...photos, keepCopies } }) : void saveAndSync({ keepCopies }))}
+                label="Keep copies on this device"
+              />
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="flex-1 text-base font-semibold text-ink-soft">Photo quality</span>
+              <SegmentedControl
+                value={photos.quality ?? 'display'}
+                onChange={(quality) => (linkValue.trim() === '' ? mutation.mutate({ photos: { ...photos, quality } }) : void saveAndSync({ quality }))}
+                options={[
+                  { value: 'display', label: 'Fit to screen' },
+                  { value: 'original', label: 'Original' }
+                ]}
+              />
+            </div>            <div className="flex items-center gap-3">
               <span className="min-w-0 flex-1 text-sm font-bold text-ink-soft">{syncing ? 'Syncing…' : status}</span>
               <BigButton
                 variant="ghost"
-                disabled={syncing || linkValue.trim() === '' || (photos.source === 'gdrive' && keyValue.trim() === '')}
-                onClick={() => void saveAndSync(photos.source as 'onedrive' | 'gdrive')}
+                disabled={syncing || linkValue.trim() === ''}
+                onClick={() => void saveAndSync()}
               >
                 Save &amp; sync
               </BigButton>
