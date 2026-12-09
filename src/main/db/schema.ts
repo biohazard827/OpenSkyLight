@@ -28,6 +28,7 @@ export const calendars = sqliteTable('calendars', {
   googleAccountId: text('google_account_id').references(() => googleAccounts.id),
   googleCalendarId: text('google_calendar_id'),
   icsUrl: text('ics_url'),
+  personId: text('person_id').references(() => people.id),
   name: text('name').notNull(),
   color: text('color').notNull().default('#0091FF'),
   readOnly: integer('read_only', { mode: 'boolean' }).notNull().default(false),

@@ -28,7 +28,8 @@ export const calendarUpdateSchema = z.object({
   id,
   name: z.string().trim().min(1).max(80).optional(),
   color: hexColor.optional(),
-  visible: z.boolean().optional()
+  visible: z.boolean().optional(),
+  personId: id.nullable().optional()
 })
 
 export const recurrenceSchema = z.object({

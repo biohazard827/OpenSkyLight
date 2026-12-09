@@ -6,6 +6,7 @@ import { uuidv7 } from '@shared/uuid'
 import { isoUtc } from '@shared/dates'
 import type { CalendarCreateInput, CalendarDto, CalendarUpdateInput } from '@shared/types'
 import { invalid, notFound } from './errors'
+import { syncFeedPeople } from '../sync/feedPeople'
 
 function toDto(row: typeof calendars.$inferSelect): CalendarDto {
   return {
@@ -14,7 +15,8 @@ function toDto(row: typeof calendars.$inferSelect): CalendarDto {
     name: row.name,
     color: row.color,
     readOnly: row.readOnly,
-    visible: row.visible
+    visible: row.visible,
+    personId: row.personId
   }
 }
 
@@ -48,11 +50,16 @@ export function createCalendarService(db: AppDb) {
     if (input.name !== undefined) patch.name = input.name
     if (input.color !== undefined) patch.color = input.color
     if (input.visible !== undefined) patch.visible = input.visible
-    const result = db
-      .update(calendars)
-      .set(patch)
-      .where(and(eq(calendars.id, input.id), isNull(calendars.deletedAt)))
-      .run()
+    if (input.personId !== undefined) patch.personId = input.personId
+    const result = db.transaction((tx) => {
+      const res = tx
+        .update(calendars)
+        .set(patch)
+        .where(and(eq(calendars.id, input.id), isNull(calendars.deletedAt)))
+        .run()
+      if (res.changes > 0 && input.personId !== undefined) syncFeedPeople(tx, input.id, input.personId)
+      return res
+    })
     if (result.changes === 0) throw notFound('Calendar')
     const [row] = db.select().from(calendars).where(eq(calendars.id, input.id)).all()
     return toDto(row)

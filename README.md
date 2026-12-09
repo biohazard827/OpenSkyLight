@@ -66,7 +66,7 @@ which seeds demo data through the app's real IPC layer — so they stay honest.
   Google Cloud credentials), incremental pull with sync tokens (60s polling),
   push of local edits with If-Match etags and last-writer-wins conflict
   resolution, person assignments round-tripped via extended properties
-- **ICS feed subscriptions** (read-only, conditional GET, 30-minute refresh)
+- **ICS feed subscriptions** (read-only, conditional GET, 30-minute refresh). Link a feed to a family member in Settings → Calendars to colour its events by that person; an event that appears in several linked feeds is shown once with everyone's colours
 - **Weather header** via Open-Meteo (no API key): current conditions plus the
   next two days right in the header (on wide displays), tap for the full 5-day
   forecast; city search and °F/°C in settings
