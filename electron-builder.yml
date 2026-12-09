@@ -20,7 +20,6 @@ win:
 linux:
   target:
     - target: deb
-      arch: x64
   category: Office
   executableName: openskylight
   icon: icon.png

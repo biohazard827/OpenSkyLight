@@ -184,6 +184,47 @@ Tested on Linux Mint 22 (Ubuntu 24.04 base) on an X11 session.
 7. The installed app runs fullscreen kiosk by default; launch with
    `openskylight --windowed` if you ever need a window
 
+## Kiosk setup (Raspberry Pi)
+
+Tested on a Raspberry Pi 5 (64-bit Raspberry Pi OS, Debian 13, aarch64) with
+Node 20.
+
+1. Build on the Pi itself (no prebuilt arm64 release is published).
+   electron-builder's bundled `fpm` is x86-only and fails on ARM with
+   `Exec format error`, so use the system one:
+   ```bash
+   sudo apt install ruby ruby-dev build-essential rpm libarchive-tools
+   sudo gem install fpm --no-document
+   npm install
+   USE_SYSTEM_FPM=true npm run dist -- --publish never
+   sudo apt install ./dist/openskylight_*_arm64.deb
+   ```
+   Run these from the project folder. The `./` matters: without it `apt`
+   looks for a repository package and reports "Unable to locate package".
+   The build targets the host architecture, so it produces an `arm64` package
+   on a Pi and an `amd64` one on an x86 machine.
+2. Enable desktop auto-login (`sudo raspi-config` → System Options → Boot /
+   Auto Login → Desktop Autologin), then in the app: Settings → General →
+   enable **Launch on startup** (writes `~/.config/autostart/openskylight.desktop`)
+3. Turn off screen blanking (`raspi-config` → Display Options → Screen
+   Blanking) and any screensaver or screen lock, so the OS doesn't fight the
+   app's sleep schedule
+4. Panel power-off during the sleep schedule uses `xset dpms`, which only
+   works on X11. Raspberry Pi OS runs Wayland (labwc) by default, where the
+   app falls back to a black screen. For real panel sleep, switch to X11 in
+   `raspi-config` → Advanced Options → Wayland, and make sure
+   `x11-xserver-utils` is installed
+5. Optional: `sudo apt install fonts-noto-color-emoji` for emoji. For the
+   companion app, ufw isn't installed by default on Raspberry Pi OS and is
+   inactive after install, so the port is already open unless you enable it:
+   `sudo apt install ufw && sudo ufw allow 8420/tcp && sudo ufw enable`
+   (allow SSH first with `sudo ufw allow ssh` if you connect remotely)
+6. Without a system keyring (gnome-keyring or KWallet), Google sign-ins and
+   camera URLs are stored unencrypted in `~/.config/openskylight`; Settings
+   shows a warning when that is the case
+7. The installed app runs fullscreen kiosk by default; launch with
+   `openskylight --windowed` if you ever need a window
+
 ## Development
 
 ```bash
