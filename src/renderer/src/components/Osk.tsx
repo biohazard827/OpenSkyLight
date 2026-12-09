@@ -48,16 +48,29 @@ export function OskInput({
   valRef.current = value
   cbRef.current = onChange
   const { open, bump, target } = useOsk()
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const openTray = (el: HTMLInputElement): void => {
+    open({ id, get: () => valRef.current, set: (v) => cbRef.current(v) })
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
+
+  // React's autoFocus focuses the element without firing onFocus
+  useEffect(() => {
+    if (autoFocus && inputRef.current && document.activeElement === inputRef.current) openTray(inputRef.current)
+  }, [])
 
   return (
     <input
+      ref={inputRef}
       type="text"
       value={value}
       placeholder={placeholder}
       autoFocus={autoFocus}
-      onFocus={(e) => {
-        open({ id, get: () => valRef.current, set: (v) => cbRef.current(v) })
-        e.target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      onFocus={(e) => openTray(e.target)}
+      // tapping an input that is already focused (keyboard dismissed) must bring it back
+      onClick={(e) => {
+        if (useOsk.getState().target?.id !== id) openTray(e.currentTarget)
       }}
       onBlur={() => {
         // keyboard keys preventDefault on mousedown, so blur means a real tap elsewhere
@@ -111,16 +124,28 @@ export function OskTray() {
   // Any tap that is neither on the keyboard nor on a text input dismisses the
   // tray. Listen to `click` (not pointerdown): closing earlier would reflow the
   // dialog mid-gesture and the tap would land on the moved layout.
+  // Judge by where the tap STARTED: focusing an input opens the tray and reflows
+  // the layout under the pointer, so the click can end up on a different element
+  // (even a keyboard key) and would otherwise close the tray it just opened.
+  // The listeners stay mounted so the opening tap's pointerdown is recorded.
   useEffect(() => {
-    if (!target) return
+    let startedInside = false
+    const isInside = (el: HTMLElement | null): boolean => !!el?.closest('.osl-osk-tray') || el?.tagName === 'INPUT'
+    const onPointerDown = (e: PointerEvent): void => {
+      startedInside = isInside(e.target as HTMLElement | null)
+    }
     const onClick = (e: MouseEvent): void => {
-      const el = e.target as HTMLElement | null
-      if (el?.closest('.osl-osk-tray') || el?.tagName === 'INPUT') return
+      if (!useOsk.getState().target) return
+      if (startedInside || isInside(e.target as HTMLElement | null)) return
       close()
     }
+    document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('click', onClick, true)
-    return () => document.removeEventListener('click', onClick, true)
-  }, [target, close])
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('click', onClick, true)
+    }
+  }, [close])
 
   if (!target) return null
 
