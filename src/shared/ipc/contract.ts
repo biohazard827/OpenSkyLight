@@ -170,6 +170,7 @@ export type IpcContract = {
 
   'screensaver:pickFolder': { req: void; res: { folder: string | null } }
   'screensaver:listPhotos': { req: void; res: string[] }
+  'screensaver:syncPhotos': { req: void; res: { count: number; error: string | null } }
   'kiosk:previewScreensaver': { req: void; res: void }
   /** Renderer-reported user activity (throttled); drives idle detection on Linux. */
   'kiosk:activity': { req: void; res: void }

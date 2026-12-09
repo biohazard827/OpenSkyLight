@@ -1194,47 +1194,107 @@ function hhMmToMinutes(s: string): number {
 function ScreensaverSection() {
   const { data: settings } = useSettings()
   const mutation = useSettingsMutation()
+  const queryClient = useQueryClient()
+  const [link, setLink] = useState<string | null>(null)
+  const [apiKey, setApiKey] = useState<string | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
+  const [syncing, setSyncing] = useState(false)
   if (!settings) return null
   const ss = settings.screensaver
+  const photos = settings.photos
+  const linkValue = link ?? photos.link
+  const keyValue = apiKey ?? photos.googleApiKey
 
   const pickFolder = async (): Promise<void> => {
     await ipcInvoke('screensaver:pickFolder', undefined)
     // folder is stored main-side; refresh settings
     mutation.mutate({})
+    void queryClient.invalidateQueries({ queryKey: ['screensaverPhotos'] })
+  }
+
+  const saveAndSync = async (source: 'onedrive' | 'gdrive'): Promise<void> => {
+    setSyncing(true)
+    setStatus(null)
+    try {
+      await ipcInvoke('settings:set', { patch: { photos: { source, link: linkValue.trim(), googleApiKey: keyValue.trim() } } })
+      const res = await ipcInvoke('screensaver:syncPhotos', undefined)
+      setStatus(res.error ?? `${res.count} photo${res.count === 1 ? '' : 's'} ready`)
+      void queryClient.invalidateQueries({ queryKey: ['screensaverPhotos'] })
+      void queryClient.invalidateQueries({ queryKey: ['settings'] })
+    } finally {
+      setSyncing(false)
+    }
   }
 
   return (
     <div>
-      <FieldLabel>Photo screensaver</FieldLabel>
+      <FieldLabel>Photos (Photo tile &amp; screensaver)</FieldLabel>
       <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
-        <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-base font-bold text-ink-soft">
-            {ss.folder ?? 'No photo folder chosen'}
-          </span>
-          <button
-            type="button"
-            onClick={() => void pickFolder()}
-            className="pressable rounded-full border-2 border-line bg-card px-4 py-1.5 text-sm font-bold text-ink-soft"
-          >
-            Choose folder
-          </button>
-        </div>
+        <SegmentedControl
+          value={photos.source}
+          onChange={(source) => {
+            setStatus(null)
+            mutation.mutate({ photos: { ...photos, source } })
+            void queryClient.invalidateQueries({ queryKey: ['screensaverPhotos'] })
+          }}
+          options={[
+            { value: 'folder', label: 'Folder' },
+            { value: 'onedrive', label: 'OneDrive' },
+            { value: 'gdrive', label: 'Google Drive' }
+          ]}
+        />
+        {photos.source === 'folder' ? (
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 truncate text-base font-bold text-ink-soft">
+              {ss.folder ?? 'No photo folder chosen'}
+            </span>
+            <button
+              type="button"
+              onClick={() => void pickFolder()}
+              className="pressable rounded-full border-2 border-line bg-card px-4 py-1.5 text-sm font-bold text-ink-soft"
+            >
+              Choose folder
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <OskInput
+              value={linkValue}
+              onChange={setLink}
+              placeholder={photos.source === 'onedrive' ? 'OneDrive shared folder link' : 'Google Drive shared folder link'}
+            />
+            {photos.source === 'gdrive' && (
+              <OskInput value={keyValue} onChange={setApiKey} placeholder="Google API key (Drive API enabled)" secret />
+            )}
+            <p className="text-sm font-semibold text-ink-faint">
+              {photos.source === 'onedrive'
+                ? 'Personal OneDrive folder shared with "Anyone with the link". Photos are copied to this device (read-only) and refreshed hourly.'
+                : 'Folder shared with "Anyone with the link", plus a free API key from Google Cloud Console (enable the Drive API). Photos are copied to this device (read-only) and refreshed hourly.'}
+            </p>
+            <div className="flex items-center gap-3">
+              <span className="min-w-0 flex-1 text-sm font-bold text-ink-soft">{syncing ? 'Syncing…' : status}</span>
+              <BigButton
+                variant="ghost"
+                disabled={syncing || linkValue.trim() === '' || (photos.source === 'gdrive' && keyValue.trim() === '')}
+                onClick={() => void saveAndSync(photos.source as 'onedrive' | 'gdrive')}
+              >
+                Save &amp; sync
+              </BigButton>
+            </div>
+          </div>
+        )}
         <div className="flex items-end gap-6">
           <div>
-            <FieldLabel>Starts after (minutes idle)</FieldLabel>
+            <FieldLabel>Screensaver starts after (minutes idle, 0 = never)</FieldLabel>
             <Stepper
               value={ss.idleMinutes}
-              min={1}
+              min={0}
               max={120}
               onChange={(idleMinutes) => mutation.mutate({ screensaver: { ...ss, idleMinutes } })}
             />
           </div>
           <div className="flex-1" />
-          <BigButton
-            variant="ghost"
-            disabled={!ss.folder}
-            onClick={() => void ipcInvoke('kiosk:previewScreensaver', undefined)}
-          >
+          <BigButton variant="ghost" onClick={() => void ipcInvoke('kiosk:previewScreensaver', undefined)}>
             Preview
           </BigButton>
         </div>

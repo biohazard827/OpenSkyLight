@@ -298,6 +298,7 @@ export function buildChannelTable(services: Services): ChannelTable {
 
   handle('screensaver:pickFolder', null, () => services.kiosk.pickFolder())
   handle('screensaver:listPhotos', null, () => services.kiosk.listPhotos())
+  handle('screensaver:syncPhotos', null, () => services.kiosk.syncPhotos())
   handle('kiosk:previewScreensaver', null, () => services.kiosk.previewScreensaver())
   handle('kiosk:activity', null, () => services.kiosk.reportActivity())
 

@@ -9,6 +9,11 @@ const electronMock = vi.hoisted(() => ({
   protocol: { handle: vi.fn() }
 }))
 vi.mock('electron', () => electronMock)
+vi.mock('node:fs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:fs')>()),
+  existsSync: () => true,
+  readdirSync: () => ['a.jpg']
+}))
 
 import { createKiosk } from '../../src/main/kiosk/kiosk'
 import { createActivityThrottle } from '../../src/shared/activityThrottle'
@@ -18,7 +23,11 @@ function setPlatform(p: string): void {
   Object.defineProperty(process, 'platform', { value: p, configurable: true })
 }
 const settings = {
-  getAll: () => ({ screensaver: { folder: '/photos', idleMinutes: 1 }, sleep: { enabled: false } })
+  getAll: () => ({
+    screensaver: { folder: '/photos', idleMinutes: 1 },
+    photos: { source: 'folder', link: '', googleApiKey: '' },
+    sleep: { enabled: false }
+  })
 } as never
 
 function makeKiosk() {

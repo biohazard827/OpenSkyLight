@@ -302,6 +302,8 @@ export interface AppSettings {
   weather: { lat: number; lon: number; label: string } | null
   sleep: { enabled: boolean; start: string; end: string }
   screensaver: { folder: string | null; idleMinutes: number }
+  /** Where Photo tiles and the screensaver get pictures. 'folder' uses screensaver.folder; the others sync a shared link into a local cache. */
+  photos: { source: 'folder' | 'onedrive' | 'gdrive'; link: string; googleApiKey: string }
   launchOnStartup: boolean
   /** UI size as a percentage (100 = normal); scales text and controls together */
   uiScale: number
@@ -321,6 +323,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   weather: null,
   sleep: { enabled: false, start: '21:30', end: '06:30' },
   screensaver: { folder: null, idleMinutes: 10 },
+  photos: { source: 'folder', link: '', googleApiKey: '' },
   launchOnStartup: false,
   uiScale: 100,
   homeLayout: DEFAULT_HOME_LAYOUT,

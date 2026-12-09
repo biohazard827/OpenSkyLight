@@ -132,6 +132,16 @@ How it works and what to know:
 4. In the app: Settings → Calendars → paste the client ID + secret → Save & connect
 5. Sign in via the browser window that opens, then choose which calendars to sync
 
+### Photos and screensaver
+
+Settings → General → **Photos** feeds both the Photo tile and the screensaver. Pick a source:
+
+- **Folder** – any folder on the device (a mounted network share works too).
+- **OneDrive** – paste a personal OneDrive folder link shared with "Anyone with the link".
+- **Google Drive** – paste a folder link shared with "Anyone with the link" and a free Google API key (Google Cloud Console → enable the Drive API → create an API key).
+
+Shared folders are read-only: photos are copied to the device, refreshed hourly, and keep working offline. The screensaver starts after the idle time you set; set it to **0** to never start it (the Photo tile still works).
+
 ### Cameras
 
 Settings → **Cameras** adds cameras, then add a *Camera* tile on the home screen to view one.
