@@ -152,10 +152,10 @@ export const settingsPatchSchema = z.object({
       screensaver: z.object({ folder: z.string().nullable(), idleMinutes: z.number().int().min(0).max(120) }).optional(),
       photos: z
         .object({
-          source: z.enum(['folder', 'onedrive', 'gdrive']),
-          link: z.string().trim().max(1000),
+          sources: z.array(z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), type: z.enum(['folder', 'onedrive', 'gdrive']), location: z.string().trim().max(1000) })).max(20),
           keepCopies: z.boolean(),
-          quality: z.enum(['display', 'original'])
+          quality: z.enum(['display', 'original']),
+          shuffle: z.boolean()
         })
         .optional(),
       launchOnStartup: z.boolean().optional(),
