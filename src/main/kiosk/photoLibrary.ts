@@ -275,7 +275,11 @@ export function createPhotoLibrary(settings: SettingsService) {
     if (folder) migrated.push({ id: 'folder1', type: 'folder', location: folder })
     for (const type of ['onedrive', 'gdrive'] as const) {
       const location = legacy.links?.[type] ?? (legacy.source === type ? legacy.link : '') ?? ''
-      if (location.trim()) migrated.push({ id: `${type}1`, type, location: location.trim() })
+      const trimmed = location.trim()
+      if (!trimmed || migrated.some((m) => m.location === trimmed)) continue
+      // Trust the URL over the stored slot: an earlier build shared one link box between services.
+      const actual = /drive\.google\.com/i.test(trimmed) ? 'gdrive' : /1drv\.ms|onedrive|sharepoint/i.test(trimmed) ? 'onedrive' : type
+      migrated.push({ id: `${actual}${migrated.length + 1}`, type: actual, location: trimmed })
     }
     settings.set({
       photos: {
