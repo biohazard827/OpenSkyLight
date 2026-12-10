@@ -1191,50 +1191,145 @@ function hhMmToMinutes(s: string): number {
   return (h || 0) * 60 + (m || 0)
 }
 
+const SOURCE_LABEL = { folder: 'Folder', onedrive: 'OneDrive', gdrive: 'Google Drive' } as const
+
 function ScreensaverSection() {
   const { data: settings } = useSettings()
   const mutation = useSettingsMutation()
+  const queryClient = useQueryClient()
+  const [type, setType] = useState<'folder' | 'onedrive' | 'gdrive'>('onedrive')
+  const [link, setLink] = useState('')
+  const [statuses, setStatuses] = useState<Record<string, { count: number; error: string | null }>>({})
+  const [notice, setNotice] = useState<string | null>(null)
+  const [syncing, setSyncing] = useState(false)
   if (!settings) return null
   const ss = settings.screensaver
+  const photos = settings.photos
+  const hasCloud = photos.sources.some((s) => s.type !== 'folder')
 
-  const pickFolder = async (): Promise<void> => {
-    await ipcInvoke('screensaver:pickFolder', undefined)
-    // folder is stored main-side; refresh settings
-    mutation.mutate({})
+  const apply = async (change: Partial<typeof photos>): Promise<void> => {
+    setSyncing(true)
+    try {
+      await ipcInvoke('settings:set', { patch: { photos: { ...photos, ...change } } })
+      const res = await ipcInvoke('screensaver:syncPhotos', undefined)
+      setStatuses(Object.fromEntries(res.sources.map((s) => [s.id, { count: s.count, error: s.error }])))
+      setNotice(res.notice)
+      void queryClient.invalidateQueries({ queryKey: ['screensaverPhotos'] })
+      void queryClient.invalidateQueries({ queryKey: ['settings'] })
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  const addSource = async (location: string): Promise<void> => {
+    const id = crypto.randomUUID().slice(0, 8)
+    await apply({ sources: [...photos.sources, { id, type, location }] })
+    setLink('')
+  }
+
+  const addFolder = async (): Promise<void> => {
+    const res = await ipcInvoke('screensaver:pickFolder', undefined)
+    if (res.folder) await addSource(res.folder)
   }
 
   return (
     <div>
-      <FieldLabel>Photo screensaver</FieldLabel>
+      <FieldLabel>Photos (Photo tile &amp; screensaver)</FieldLabel>
       <div className="flex flex-col gap-3 rounded-2xl bg-paper-deep/50 p-4">
+        {photos.sources.length === 0 && (
+          <p className="text-sm font-semibold text-ink-faint">No photo sources yet. Add a folder or shared link below.</p>
+        )}
+        {photos.sources.map((s) => {
+          const st = statuses[s.id]
+          return (
+            <div key={s.id} className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-base font-bold text-ink-soft">
+                  {SOURCE_LABEL[s.type]}: {s.location}
+                </div>
+                {st && (
+                  <div className={`text-sm font-semibold ${st.error ? 'text-red-600' : 'text-ink-faint'}`}>
+                    {st.error ?? `${st.count} photo${st.count === 1 ? '' : 's'}`}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={() => void apply({ sources: photos.sources.filter((x) => x.id !== s.id) })}
+                className="pressable rounded-full border-2 border-line bg-card px-4 py-1.5 text-sm font-bold text-ink-soft"
+              >
+                Remove
+              </button>
+            </div>
+          )
+        })}
+        <SegmentedControl
+          value={type}
+          onChange={setType}
+          options={[
+            { value: 'onedrive', label: 'OneDrive' },
+            { value: 'gdrive', label: 'Google Drive' },
+            { value: 'folder', label: 'Folder' }
+          ]}
+        />
+        {type === 'folder' ? (
+          <BigButton variant="ghost" disabled={syncing} onClick={() => void addFolder()}>
+            Choose folder to add
+          </BigButton>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <OskInput
+              value={link}
+              onChange={setLink}
+              placeholder={type === 'onedrive' ? 'OneDrive shared folder link' : 'Google Drive shared folder link'}
+            />
+            <p className="text-sm font-semibold text-ink-faint">
+              Folder shared with &quot;Anyone with the link&quot;. Photos are read-only and checked for changes every 30 minutes.
+            </p>
+            <BigButton variant="ghost" disabled={syncing || link.trim() === ''} onClick={() => void addSource(link.trim())}>
+              Add source
+            </BigButton>
+          </div>
+        )}
+        {(syncing || notice) && <p className="text-sm font-bold text-ink-soft">{syncing ? 'Syncing…' : notice}</p>}
         <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-base font-bold text-ink-soft">
-            {ss.folder ?? 'No photo folder chosen'}
-          </span>
-          <button
-            type="button"
-            onClick={() => void pickFolder()}
-            className="pressable rounded-full border-2 border-line bg-card px-4 py-1.5 text-sm font-bold text-ink-soft"
-          >
-            Choose folder
-          </button>
+          <span className="flex-1 text-base font-semibold text-ink-soft">Shuffle photos from all sources</span>
+          <Toggle checked={photos.shuffle !== false} onChange={(shuffle) => void apply({ shuffle })} label="Shuffle photos" />
         </div>
+        {hasCloud && (
+          <>
+            <div className="flex items-center gap-3">
+              <span className="flex-1 text-base font-semibold text-ink-soft">
+                Keep copies on this device (otherwise photos stream over the internet)
+              </span>
+              <Toggle checked={photos.keepCopies === true} onChange={(keepCopies) => void apply({ keepCopies })} label="Keep copies on this device" />
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="flex-1 text-base font-semibold text-ink-soft">Photo quality</span>
+              <SegmentedControl
+                value={photos.quality ?? 'display'}
+                onChange={(quality) => void apply({ quality })}
+                options={[
+                  { value: 'display', label: 'Fit to screen' },
+                  { value: 'original', label: 'Original' }
+                ]}
+              />
+            </div>
+          </>
+        )}
         <div className="flex items-end gap-6">
           <div>
-            <FieldLabel>Starts after (minutes idle)</FieldLabel>
+            <FieldLabel>Screensaver starts after (minutes idle, 0 = never)</FieldLabel>
             <Stepper
               value={ss.idleMinutes}
-              min={1}
+              min={0}
               max={120}
               onChange={(idleMinutes) => mutation.mutate({ screensaver: { ...ss, idleMinutes } })}
             />
           </div>
           <div className="flex-1" />
-          <BigButton
-            variant="ghost"
-            disabled={!ss.folder}
-            onClick={() => void ipcInvoke('kiosk:previewScreensaver', undefined)}
-          >
+          <BigButton variant="ghost" onClick={() => void ipcInvoke('kiosk:previewScreensaver', undefined)}>
             Preview
           </BigButton>
         </div>
@@ -1242,7 +1337,6 @@ function ScreensaverSection() {
     </div>
   )
 }
-
 function SleepSection() {
   const { data: settings } = useSettings()
   const mutation = useSettingsMutation()

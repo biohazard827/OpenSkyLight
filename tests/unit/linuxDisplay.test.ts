@@ -58,7 +58,11 @@ describe('linux panel power', () => {
 describe('kiosk sleep window drives the panel', () => {
   function sleepKiosk(enabled: { v: boolean }) {
     const settings = {
-      getAll: () => ({ screensaver: { folder: null, idleMinutes: 5 }, sleep: { enabled: enabled.v, start: '00:00', end: '23:59' } })
+      getAll: () => ({
+        screensaver: { folder: null, idleMinutes: 5 },
+        photos: { sources: [], keepCopies: false, quality: 'display', shuffle: true },
+        sleep: { enabled: enabled.v, start: '00:00', end: '23:59' }
+      })
     } as never
     return createKiosk({ settings, broadcast: () => {} })
   }

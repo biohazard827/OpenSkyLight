@@ -1,14 +1,12 @@
 import { app, dialog, net, powerMonitor, powerSaveBlocker, protocol } from 'electron'
-import { readdirSync } from 'node:fs'
-import { join, resolve, extname } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { DateTime } from 'luxon'
 import type { SettingsService } from '../services/settingsService'
 import { isInSleepWindow } from '@shared/sleepWindow'
 import { isLinuxAutostartEnabled, setLinuxAutostart } from './linuxAutostart'
 import { panelOff, panelOn } from './linuxDisplay'
+import { createPhotoLibrary } from './photoLibrary'
 
-const PHOTO_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'])
+const PHOTO_SYNC_MS = 30 * 60 * 1000
 const IDLE_POLL_MS = 5_000
 const SLEEP_POLL_MS = 5_000
 /** Matches the renderer's tap-to-wake override during the sleep window. */
@@ -16,7 +14,10 @@ const WAKE_OVERRIDE_MS = 5 * 60 * 1000
 
 export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: string, p: unknown) => void }) {
   const { settings, broadcast } = deps
+  const library = createPhotoLibrary(settings)
+  const { listPhotos, syncPhotos } = library
   let idleTimer: NodeJS.Timeout | null = null
+  let photoSyncTimer: NodeJS.Timeout | null = null
   let sleepTimer: NodeJS.Timeout | null = null
   let screensaverOn = false
   let sleeping = false
@@ -48,20 +49,6 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
     return powerMonitor.getSystemIdleTime()
   }
 
-  /** Photos are served through osl-photo:// so the sandboxed renderer never touches the filesystem. */
-  function registerPhotoProtocol(): void {
-    protocol.handle('osl-photo', (request) => {
-      const folder = settings.getAll().screensaver.folder
-      if (!folder) return new Response('no folder', { status: 404 })
-      const url = new URL(request.url)
-      const name = decodeURIComponent(url.pathname.replace(/^\//, ''))
-      const full = resolve(join(folder, name))
-      // path-traversal guard: the resolved file must stay inside the folder
-      if (!full.startsWith(resolve(folder))) return new Response('forbidden', { status: 403 })
-      return net.fetch(pathToFileURL(full).toString())
-    })
-  }
-
   /**
    * Bird photos are proxied through osl-bird:// so the sandboxed renderer never
    * makes a cross-origin request to the (parent-configured) BirdNET-Go host.
@@ -77,28 +64,12 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
     })
   }
 
-  function listPhotos(): string[] {
-    const folder = settings.getAll().screensaver.folder
-    if (!folder) return []
-    try {
-      return readdirSync(folder)
-        .filter((f) => PHOTO_EXTENSIONS.has(extname(f).toLowerCase()))
-        .sort()
-        .map((f) => `osl-photo://photos/${encodeURIComponent(f)}`)
-    } catch {
-      return []
-    }
-  }
-
   async function pickFolder(): Promise<{ folder: string | null }> {
     const result = await dialog.showOpenDialog({
       title: 'Choose a photo folder',
       properties: ['openDirectory']
     })
-    if (result.canceled || result.filePaths.length === 0) return { folder: settings.getAll().screensaver.folder }
-    const folder = result.filePaths[0]
-    settings.set({ screensaver: { ...settings.getAll().screensaver, folder } })
-    return { folder }
+    return { folder: result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0] }
   }
 
   function setScreensaver(on: boolean): void {
@@ -129,14 +100,17 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
   }
 
   function start(): void {
-    registerPhotoProtocol()
+    library.migrateLegacy()
+    library.registerProtocol()
     registerBirdImageProtocol()
     blockerId = powerSaveBlocker.start('prevent-display-sleep')
 
     idleTimer = setInterval(() => {
       const s = settings.getAll().screensaver
-      setScreensaver(s.folder !== null && idleSeconds() >= s.idleMinutes * 60)
+      setScreensaver(s.idleMinutes > 0 && idleSeconds() >= s.idleMinutes * 60 && listPhotos().length > 0)
     }, IDLE_POLL_MS)
+    setTimeout(() => void syncPhotos(), 2_000)
+    photoSyncTimer = setInterval(() => void syncPhotos(), PHOTO_SYNC_MS)
 
     sleepTimer = setInterval(() => {
       const s = settings.getAll().sleep
@@ -151,6 +125,7 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
 
   function stop(): void {
     if (idleTimer) clearInterval(idleTimer)
+    if (photoSyncTimer) clearInterval(photoSyncTimer)
     if (sleepTimer) clearInterval(sleepTimer)
     if (reSleepTimer) clearTimeout(reSleepTimer)
   }
@@ -167,7 +142,7 @@ export function createKiosk(deps: { settings: SettingsService; broadcast: (ch: s
     return stored
   }
 
-  return { start, stop, listPhotos, pickFolder, previewScreensaver, setLaunchOnStartup, getLaunchOnStartup, reportActivity }
+  return { start, stop, listPhotos, syncPhotos, pickFolder, previewScreensaver, setLaunchOnStartup, getLaunchOnStartup, reportActivity }
 }
 
 export type Kiosk = ReturnType<typeof createKiosk>

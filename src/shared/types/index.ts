@@ -291,6 +291,14 @@ export interface RedemptionDto {
   status: 'pending' | 'granted'
 }
 
+/** One place photos come from: a local/network folder, or a shared OneDrive / Google Drive folder link. */
+export interface PhotoSource {
+  id: string
+  type: 'folder' | 'onedrive' | 'gdrive'
+  /** folder path, or shared link */
+  location: string
+}
+
 export interface AppSettings {
   /** 0 = Sunday, 1 = Monday */
   weekStartsOn: 0 | 1
@@ -302,6 +310,15 @@ export interface AppSettings {
   weather: { lat: number; lon: number; label: string } | null
   sleep: { enabled: boolean; start: string; end: string }
   screensaver: { folder: string | null; idleMinutes: number }
+  /** Where Photo tiles and the screensaver get pictures: any number of local folders and shared cloud folders, mixed together. */
+  photos: {
+    sources: PhotoSource[]
+    /** cloud sources only: store copies on this device instead of streaming */
+    keepCopies: boolean
+    /** cloud sources only: fit photos to the display, or keep full-size originals */
+    quality: 'display' | 'original'
+    shuffle: boolean
+  }
   launchOnStartup: boolean
   /** UI size as a percentage (100 = normal); scales text and controls together */
   uiScale: number
@@ -321,6 +338,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   weather: null,
   sleep: { enabled: false, start: '21:30', end: '06:30' },
   screensaver: { folder: null, idleMinutes: 10 },
+  photos: { sources: [], keepCopies: false, quality: 'display', shuffle: true },
   launchOnStartup: false,
   uiScale: 100,
   homeLayout: DEFAULT_HOME_LAYOUT,

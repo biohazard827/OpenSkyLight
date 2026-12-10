@@ -149,7 +149,15 @@ export const settingsPatchSchema = z.object({
       theme: z.enum(['light', 'dark', 'auto']).optional(),
       weather: z.object({ lat: z.number(), lon: z.number(), label: z.string() }).nullable().optional(),
       sleep: z.object({ enabled: z.boolean(), start: z.string(), end: z.string() }).optional(),
-      screensaver: z.object({ folder: z.string().nullable(), idleMinutes: z.number().int().min(1).max(120) }).optional(),
+      screensaver: z.object({ folder: z.string().nullable(), idleMinutes: z.number().int().min(0).max(120) }).optional(),
+      photos: z
+        .object({
+          sources: z.array(z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), type: z.enum(['folder', 'onedrive', 'gdrive']), location: z.string().trim().max(1000) })).max(20),
+          keepCopies: z.boolean(),
+          quality: z.enum(['display', 'original']),
+          shuffle: z.boolean()
+        })
+        .optional(),
       launchOnStartup: z.boolean().optional(),
       uiScale: z.number().int().min(50).max(300).optional(),
       companion: z.object({ enabled: z.boolean(), port: z.number().int().min(1024).max(65535) }).optional()

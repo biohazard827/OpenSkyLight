@@ -132,6 +132,19 @@ How it works and what to know:
 4. In the app: Settings → Calendars → paste the client ID + secret → Save & connect
 5. Sign in via the browser window that opens, then choose which calendars to sync
 
+### Photos and screensaver
+
+Settings → General → **Photos** feeds both the Photo tile and the screensaver. Add as many sources as you like (several folders and several links per service); photos from all of them are combined into one pool and **shuffled** (toggle off to keep source order). A source that fails shows its own error and doesn't affect the others. Source types:
+
+- **Folder** – any folder on the device (a mounted network share works too).
+- **OneDrive** – paste a personal OneDrive folder link shared with "Anyone with the link" (both the older and the newer `1drv.ms/f/c/…` links work).
+- **Google Drive** – paste a folder link shared with "Anyone with the link". No API key is needed.
+
+Shared folders are read-only and re-checked every 30 minutes. By default photos are **streamed** over the internet and nothing is stored on the device; the app keeps a small in-memory cache of recent photos and keeps cycling them if the connection drops. Turn on **Keep copies on this device** to download them for fully offline use (refused with a message if the copies would take more than half of the free disk space).
+
+**Photo quality** – *Fit to screen* (default) sizes each photo to the display's pixel resolution, so a 4000 px phone photo is not held at full size; *Original* keeps full-size files. HEIC photos in Google Drive are converted automatically (OneDrive HEIC photos are skipped).
+
+The screensaver starts after the idle time you set; set it to **0** to never start it (the Photo tile still works).
 ### Cameras
 
 Settings → **Cameras** adds cameras, then add a *Camera* tile on the home screen to view one.
