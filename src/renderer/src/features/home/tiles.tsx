@@ -614,11 +614,40 @@ export function PhotoTile({ tile }: TileProps) {
     const t = setInterval(() => setIndex((i) => (i + 1) % photos.length), 30_000)
     return () => clearInterval(t)
   }, [photos.length])
+  const target = photos.length > 0 ? photos[(index + tile.id.length) % photos.length] : null
+  const upcoming = photos.length > 1 ? photos[(index + 1 + tile.id.length) % photos.length] : null
+  const [shown, setShown] = useState<{ src: string; prev: string | null } | null>(null)
+  // Load the next photo off-screen first so the swap never shows a blank tile while it downloads.
+  useEffect(() => {
+    if (!target) return
+    let cancelled = false
+    const img = new Image()
+    const show = (): void => {
+      if (!cancelled) setShown((s) => (s?.src === target ? s : { src: target, prev: s?.src ?? null }))
+    }
+    img.src = target
+    void img.decode().then(show, show)
+    return () => {
+      cancelled = true
+    }
+  }, [target])
+  // warm the cache for the photo after this one
+  useEffect(() => {
+    if (upcoming) new Image().src = upcoming
+  }, [upcoming])
   if (photos.length === 0) return <Placeholder>Set up photos in Settings → General</Placeholder>
-  const src = photos[(index + tile.id.length) % photos.length]
   return (
-    <div className="-m-4 h-[calc(100%+2rem)] overflow-hidden">
-      <img key={src} src={src} alt="" className="h-full w-full object-cover" style={{ animation: 'fade-in 1s ease backwards' }} />
+    <div className="relative -m-4 h-[calc(100%+2rem)] overflow-hidden">
+      {shown?.prev && <img key={`p-${shown.prev}`} src={shown.prev} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+      {shown && (
+        <img
+          key={shown.src}
+          src={shown.src}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{ animation: 'fade-in 1s ease backwards' }}
+        />
+      )}
     </div>
   )
 }
