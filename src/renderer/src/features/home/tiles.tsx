@@ -605,7 +605,8 @@ export function PhotoTile({ tile }: TileProps) {
     queryKey: ['screensaverPhotos'],
     queryFn: () => ipcInvoke('screensaver:listPhotos', undefined),
     staleTime: 60_000,
-    refetchInterval: 10 * 60_000 // picks up hourly shared-album syncs
+    // retry quickly while empty: the first cloud listing finishes a few seconds after startup
+    refetchInterval: (q) => (q.state.data && q.state.data.length > 0 ? 10 * 60_000 : 5_000)
   })
   const [index, setIndex] = useState(0)
   useEffect(() => {
